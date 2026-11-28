@@ -1,0 +1,200 @@
+name: Build Windows EXE
+
+on:
+  push:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Образ задан явно: от него зависят версии MSVC и Clang.
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 350
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_NET_RETRY: '10'
+      CARGO_TERM_COLOR: always
+      # aws-lc-sys: готовые NASM-объекты из крейта, отдельный NASM не нужен.
+      AWS_LC_SYS_PREBUILT_NASM: '1'
+      GSTREAMER_VERSION: '1.26.9'
+    steps:
+      - uses: actions/checkout@v4
+
+      # Версия берётся из rust-toolchain.toml.
+      - name: Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE) { throw 'Не удалось установить Rust' }
+          rustc -vV
+
+      - name: Cargo.lock
+        shell: pwsh
+        run: |
+          if (Test-Path Cargo.lock) {
+            'Используется Cargo.lock из репозитория.'
+          } else {
+            '::warning::Cargo.lock нет в репозитории. Скачайте артефакт cargo-lock и закоммитьте файл.'
+            cargo generate-lockfile
+            if ($LASTEXITCODE) { throw 'Не удалось создать Cargo.lock' }
+          }
+
+      # Сохраняется сразу, даже если дальше сборка упадёт.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: Cargo.lock
+
+      # Быстрые тесты до долгих установок.
+      - name: Tests
+        run: cargo test -p rbrowser-core --locked
+
+      # libclang.dll, clang.exe и его заголовки должны быть одной версии.
+      # Иначе bindgen в mozangle падает на __builtin_ia32_*.
+      - name: LLVM из Visual Studio
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath
+          if (-not $vs) { throw 'Visual Studio с компонентом Clang не найдена' }
+          $llvm = Join-Path $vs 'VC\Tools\Llvm\x64\bin'
+          foreach ($file in 'libclang.dll', 'clang.exe', 'clang-cl.exe') {
+            if (-not (Test-Path (Join-Path $llvm $file))) { throw "Нет файла $llvm\$file" }
+          }
+          "Visual Studio: $vs"
+          & "$llvm\clang.exe" --version
+          "Заголовки Clang: $(& "$llvm\clang.exe" -print-resource-dir)"
+          if (-not (Get-ChildItem "$vs\VC\Tools\MSVC\*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue)) {
+            '::warning::Не найден ATL (atlbase.h)'
+          }
+          # Проверка за секунды, а не через час сборки: Clang читает STL и интринсики.
+          $probe = Join-Path $env:RUNNER_TEMP 'probe.cpp'
+          Set-Content $probe "#include <immintrin.h>`n#include <vector>`nint main() { return 0; }"
+          & "$llvm\clang-cl.exe" /nologo /c /EHsc /std:c++17 "/Fo$env:RUNNER_TEMP\probe.obj" $probe
+          if ($LASTEXITCODE) { throw 'Clang из Visual Studio не совместим с MSVC' }
+          "LIBCLANG_PATH=$llvm" >> $env:GITHUB_ENV
+          "CLANG_PATH=$llvm\clang.exe" >> $env:GITHUB_ENV
+          # Чтобы и clang-cl брался отсюда, а не из C:\Program Files\LLVM.
+          $llvm >> $env:GITHUB_PATH
+          "VS_ROOT=$vs" >> $env:GITHUB_ENV
+
+      # Нужен, только если mozjs не скачает готовую SpiderMonkey и станет собирать её сам.
+      - name: MozillaBuild
+        shell: pwsh
+        run: |
+          choco install mozillabuild -y --no-progress
+          if ($LASTEXITCODE) { throw 'Не удалось установить MozillaBuild' }
+          "MOZILLABUILD=C:\mozilla-build" >> $env:GITHUB_ENV
+
+      - name: GStreamer
+        shell: pwsh
+        run: |
+          # ADDLOCAL=ALL: все компоненты, в обычной установке есть не все плагины.
+          foreach ($package in 'gstreamer', 'gstreamer-devel') {
+            choco install $package --version=$env:GSTREAMER_VERSION -y --no-progress --install-arguments="'ADDLOCAL=ALL'"
+            if ($LASTEXITCODE) { throw "Не удалось установить $package" }
+          }
+          $pc = Get-ChildItem 'C:\gstreamer','C:\Program Files\gstreamer','D:\gstreamer' -Recurse -Filter pkg-config.exe -ErrorAction SilentlyContinue | Where-Object FullName -like '*msvc_x86_64*' | Select-Object -First 1
+          if (-not $pc) { throw 'GStreamer не найден' }
+          $bin = $pc.DirectoryName
+          $root = Split-Path $bin
+          $pcDir = Join-Path $root 'lib\pkgconfig'
+          if (-not (Test-Path "$pcDir\gstreamer-1.0.pc")) { throw "Нет gstreamer-1.0.pc в $pcDir" }
+          # GITHUB_ENV действует только со следующего шага, для проверки задаём и здесь.
+          $env:PKG_CONFIG_PATH = $pcDir
+          $version = & $pc.FullName --modversion gstreamer-1.0
+          if ($LASTEXITCODE) { throw 'pkg-config не видит gstreamer-1.0' }
+          "GStreamer $version, pkg-config: $($pc.FullName)"
+          $bin >> $env:GITHUB_PATH
+          "PKG_CONFIG_PATH=$pcDir" >> $env:GITHUB_ENV
+          # Cargo должен использовать тот же pkg-config, а не другой из PATH.
+          "PKG_CONFIG=$($pc.FullName)" >> $env:GITHUB_ENV
+          "GST_ROOT=$root" >> $env:GITHUB_ENV
+
+      # cache-on-failure: после ошибки не нужно заново собирать готовые зависимости.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist -Force | Out-Null
+          Copy-Item target\release\rbrowser.exe dist
+          # Библиотеки и плагины кладутся плоско рядом с .exe: Servo в Windows
+          # должен искать плагины там. Подтверждается запуском на чистом ПК.
+          foreach ($pattern in "$env:GST_ROOT\bin\*.dll", "$env:GST_ROOT\lib\gstreamer-1.0\*.dll") {
+            $files = @(Get-ChildItem $pattern)
+            if (-not $files) { throw "Нет файлов: $pattern" }
+            $files | Copy-Item -Destination dist -Force
+          }
+          # ANGLE есть только в сборках, где движок его использует.
+          Get-ChildItem target\release -Recurse -Include libEGL.dll, libGLESv2.dll | Copy-Item -Destination dist -Force
+          # Среда выполнения Visual C++, чтобы не требовать её установки.
+          $redist = Get-ChildItem "$env:VS_ROOT\VC\Redist\MSVC" -Directory |
+            Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and (Test-Path "$($_.FullName)\x64") } |
+            Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          if (-not $redist) { throw 'Не найдены библиотеки Visual C++ Redistributable' }
+          $crt = @(Get-ChildItem "$($redist.FullName)\x64\Microsoft.VC*.CRT\*.dll")
+          if (-not $crt) { throw 'В Redistributable нет CRT' }
+          $crt | Copy-Item -Destination dist -Force
+          Copy-Item README.md dist
+          "Файлов: $((Get-ChildItem dist).Count), МБ: $([int]((Get-ChildItem dist | Measure-Object Length -Sum).Sum / 1MB))"
+
+      # Загрузка до проверки: артефакт можно изучить, даже если проверка не пройдёт.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rbrowser-windows
+          path: dist
+          if-no-files-found: error
+
+      # Все ли DLL на месте для программы и плагинов, которые загружает Servo.
+      - name: Проверка DLL
+        shell: pwsh
+        run: |
+          $dumpbin = Get-ChildItem "$env:VS_ROOT\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
+          if (-not $dumpbin) { throw 'dumpbin не найден' }
+          $queue = [System.Collections.Generic.Queue[string]]::new()
+          $queue.Enqueue('rbrowser.exe')
+          $missing = [System.Collections.Generic.SortedSet[string]]::new()
+
+          $meta = cargo metadata --locked --format-version 1 | ConvertFrom-Json
+          $servo = $meta.packages | Where-Object { $_.name -eq 'servo' }
+          $lists = Join-Path (Split-Path $servo.manifest_path) 'gstreamer-plugin-lists'
+          $files = @('common.txt', 'windows.txt' | ForEach-Object { Join-Path $lists $_ } | Where-Object { Test-Path $_ })
+          if ($files.Count -ne 2) { "::warning::Списки плагинов Servo не найдены в $lists" }
+          foreach ($line in ($files | ForEach-Object { Get-Content $_ })) {
+            $name = $line.Trim()
+            if (-not $name -or $name.StartsWith('#')) { continue }
+            $found = @($name, "$name.dll", "gst$name.dll") | Where-Object { $_ -like '*.dll' -and (Test-Path "dist\$_") } | Select-Object -First 1
+            if ($found) { $queue.Enqueue($found) } else { [void]$missing.Add("плагин из списка Servo: $name") }
+          }
+
+          $seen = @{}
+          while ($queue.Count) {
+            $file = $queue.Dequeue()
+            if ($seen[$file]) { continue }
+            $seen[$file] = $true
+            $output = & $dumpbin.FullName /nologo /dependents "dist\$file"
+            if ($LASTEXITCODE) { throw "dumpbin не прочитал $file" }
+            foreach ($line in $output) {
+              # Отложенно загружаемые библиотеки необязательны.
+              if ($line -match 'delay load dependencies') { break }
+              if ($line -notmatch '^\s+(\S+\.dll)\s*$') { continue }
+              $dep = $Matches[1]
+              if (Test-Path "dist\$dep") { $queue.Enqueue($dep) }
+              elseif ($dep -notmatch '^(api|ext)-ms-' -and -not (Test-Path "$env:SystemRoot\System32\$dep")) {
+                [void]$missing.Add("$dep (нужна для $file)")
+              }
+            }
+          }
+          if ($missing.Count) {
+            $missing
+            throw 'В артефакте не хватает файлов, список выше'
+          }
+          "Проверено файлов: $($seen.Count). Недостающих DLL нет."
