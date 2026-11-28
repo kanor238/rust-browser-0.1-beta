@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ru" data-theme="__THEME__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новая вкладка</title>
+<style>
+/*THEME*/
+/* Сетка на flexbox: он поддержан в Servo надёжнее, чем CSS Grid. */
+:root{--r-sm:8px;--r-md:16px;--r-pill:32px;--fast:.16s ease}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
+body{font:15px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{max-width:740px;margin:0 auto;padding:9vh 20px 32px}
+
+.clock{text-align:center;margin-bottom:36px}
+.time{font-size:64px;line-height:1.1;font-weight:300;letter-spacing:-1px;min-height:71px}
+.date{color:var(--muted);min-height:22px}
+
+.search{position:relative;display:flex;align-items:center;height:60px;padding:0 8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-pill);box-shadow:var(--shadow);transition:border-color var(--fast)}
+.search:hover{border-color:var(--line-strong)}
+.search.focus{border-color:var(--accent)}
+.search input{flex:1;min-width:0;height:100%;border:0;background:transparent;padding:0 14px;font-size:18px;outline:0}
+.search input::placeholder{color:var(--muted)}
+.engine{display:flex;align-items:center;flex:none;max-width:190px;height:44px;padding:0 14px 0 6px;border-radius:var(--r-pill);background:var(--panel2);font-size:14px;transition:background var(--fast)}
+.engine:hover{background:var(--hover)}
+.badge{flex:none;width:32px;height:32px;margin-right:8px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:600;line-height:32px;text-align:center}
+.engine-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.caret{margin-left:6px;color:var(--muted)}
+.go{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:20px;transition:opacity var(--fast)}
+.go:hover{opacity:.85}
+.menu{position:absolute;z-index:5;top:66px;left:0;min-width:220px;max-width:100%;max-height:320px;overflow-y:auto;margin:0;padding:6px;list-style:none;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-md);box-shadow:var(--shadow)}
+.menu button{display:flex;justify-content:space-between;width:100%;padding:9px 12px;border-radius:var(--r-sm);text-align:left}
+.menu button:hover,.menu button:focus{background:var(--hover)}
+.menu button[aria-checked="true"]{font-weight:600}
+.check{margin-left:16px;color:var(--accent)}
+
+.links{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:40px 0 0;padding:0;list-style:none}
+.card{position:relative;width:104px}
+.tile{display:flex;flex-direction:column;align-items:center;width:100%;height:112px;padding:18px 8px 10px;border:1px solid transparent;border-radius:var(--r-md);color:var(--text);text-decoration:none;transition:background var(--fast),border-color var(--fast),transform var(--fast),box-shadow var(--fast)}
+.tile:hover{background:var(--panel);border-color:var(--line);box-shadow:var(--shadow);transform:translateY(-3px)}
+.icon{position:relative;flex:none;width:48px;height:48px;border-radius:14px;overflow:hidden;color:var(--ico-text);font-size:21px;font-weight:600;line-height:48px;text-align:center}
+.icon img{position:absolute;top:0;left:0;width:48px;height:48px;padding:9px;background:var(--panel2);opacity:0}
+.icon img.ready{opacity:1}
+.name{width:100%;margin-top:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;font-size:13px}
+.actions{position:absolute;top:4px;right:4px;display:flex;gap:2px;opacity:0;transition:opacity var(--fast)}
+.card:hover .actions,.card:focus-within .actions{opacity:1}
+.actions button{width:26px;height:26px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:13px;line-height:24px;transform:translateY(-3px)}
+.actions button:hover{background:var(--hover);border-color:var(--line-strong)}
+.add .icon{border:1px dashed var(--line-strong);color:var(--muted);font-weight:300;font-size:26px;line-height:44px}
+.add .name{color:var(--muted)}
+
+.overlay{position:fixed;z-index:10;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45)}
+.modal{width:100%;max-width:400px;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
+.modal h2{margin:0 0 16px;font-size:19px;font-weight:600}
+.modal label{display:block;margin-bottom:12px;color:var(--muted);font-size:13px}
+.modal input{display:block;width:100%;height:42px;margin-top:4px;padding:0 12px;color:var(--text);font-size:15px;background:var(--bg);border:1px solid var(--line-strong);border-radius:var(--r-sm)}
+.modal input:focus{border-color:var(--accent)}
+.error{min-height:20px;color:var(--err);font-size:13px}
+.buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.buttons button{padding:9px 18px;border-radius:var(--r-sm);background:var(--panel2)}
+.buttons button:hover{background:var(--hover)}
+.buttons .primary{background:var(--accent);color:var(--on-accent)}
+.buttons .primary:hover{background:var(--accent);opacity:.88}
+
+.toast{position:fixed;z-index:8;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;width:max-content;max-width:92%;padding:10px 16px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-md);box-shadow:var(--shadow)}
+.toast button{margin-left:16px;color:var(--accent);font-weight:600}
+
+footer{margin-top:48px;text-align:center;color:var(--muted);font-size:12px}
+footer span{display:inline-block;margin:0 8px}
+
+@media (max-width:520px){
+  main{padding-top:32px}
+  .time{font-size:48px;min-height:53px}
+  .engine{padding-right:6px}
+  .engine-name,.caret,.go{display:none}
+  .badge{margin-right:0}
+  .links{gap:6px}
+  .card{width:92px}
+}
+@media (hover:none){.actions{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="clock">
+    <div class="time" id="time"></div>
+    <div class="date" id="date"></div>
+  </header>
+
+  <form class="search" id="search" autocomplete="off">
+    <button type="button" class="engine" id="engine" aria-haspopup="menu" aria-expanded="false" title="Выбрать поисковик">
+      <span class="badge" id="badge"></span><span class="engine-name" id="engine-name"></span><span class="caret">▾</span>
+    </button>
+    <input id="q" type="text" autofocus placeholder="Поиск или адрес сайта" aria-label="Поиск или адрес сайта" spellcheck="false">
+    <button type="submit" class="go" aria-label="Найти">→</button>
+    <ul class="menu" id="menu" role="menu" hidden></ul>
+  </form>
+
+  <ul class="links" id="links" aria-label="Быстрые ссылки"></ul>
+
+  <footer><span>Ctrl+T новая вкладка</span><span>Ctrl+L адрес</span><span>Ctrl+Shift+A настройки</span></footer>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <form class="modal" id="form" autocomplete="off" novalidate role="dialog" aria-modal="true" aria-labelledby="form-title">
+    <h2 id="form-title"></h2>
+    <label>Адрес<input id="f-url" type="text" placeholder="example.com" spellcheck="false"></label>
+    <label>Название<input id="f-title" type="text" maxlength="60" placeholder="Необязательно"></label>
+    <div class="error" id="f-error" role="alert"></div>
+    <div class="buttons">
+      <button type="button" id="cancel">Отмена</button>
+      <button type="submit" class="primary" id="save">Сохранить</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="undo">Вернуть</button></div>
+
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  var q = $("q"), menu = $("menu"), engineButton = $("engine"), overlay = $("overlay");
+  var state = { engine: "", engines: [], links: [] };
+  var shownLinks = null;
+  var version = 0;      // растёт при каждом изменении: старый ответ опроса отбрасывается
+  var editing = null;   // id изменяемой ссылки, null: новая
+  var removed = null;   // последняя удалённая ссылка, для отмены
+  var saving = false;
+  var toastTimer = 0;
+
+  /* ---------- часы ---------- */
+  // Названия заданы здесь, чтобы не зависеть от локалей движка.
+  var DAYS = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+  var MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function tick() {
+    var d = new Date();
+    $("time").textContent = two(d.getHours()) + ":" + two(d.getMinutes());
+    $("date").textContent = DAYS[d.getDay()] + ", " + d.getDate() + " " + MONTHS[d.getMonth()];
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  /* ---------- сервер ---------- */
+  function request(method, path, params) {
+    var query = Object.keys(params || {}).map(function (k) {
+      return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+    }).join("&");
+    return fetch(path + (query ? "?" + query : ""), { method: method, cache: "no-store" }).then(function (r) {
+      return r.text().then(function (body) {
+        if (!r.ok) { throw new Error(body); }
+        return body;
+      });
+    }, function () { throw new Error("Нет связи с браузером"); });
+  }
+
+  function apply(data) {
+    document.documentElement.setAttribute("data-theme", data.theme);
+    state = data;
+    $("engine-name").textContent = data.engine;
+    $("badge").textContent = first(data.engine);
+    var key = JSON.stringify(data.links);
+    if (key !== shownLinks) {   // без лишней перерисовки hover и фокус не сбиваются
+      shownLinks = key;
+      renderLinks();
+    }
+  }
+
+  function refresh() {
+    var seen = version;
+    request("GET", "api/state").then(function (body) {
+      if (seen === version) { apply(JSON.parse(body)); }
+    }).catch(function () {});
+  }
+
+  function command(params) {
+    version++;
+    return request("POST", "api/cmd", params).then(function (body) {
+      version++;
+      apply(JSON.parse(body));
+    });
+  }
+
+  /* ---------- быстрые ссылки ---------- */
+  function first(text) { return (Array.from(text)[0] || "?").toUpperCase(); }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (text !== undefined) { node.textContent = text; }
+    return node;
+  }
+
+  function icon(link) {
+    var box = el("span", "icon", first(link.title));
+    var hash = 0;
+    for (var i = 0; i < link.url.length; i++) { hash = (hash * 31 + link.url.charCodeAt(i)) % 360; }
+    box.style.backgroundColor = "hsl(" + hash + ",60%," + getComputedStyle(document.documentElement).getPropertyValue("--ico-light").trim() + ")";
+    // Значок берётся с самого сайта. Пока его нет, видна первая буква.
+    var img = el("img");
+    img.alt = "";
+    img.onload = function () { img.className = "ready"; };
+    img.onerror = function () { img.remove(); };
+    try { img.src = new URL("/favicon.ico", link.url).href; box.appendChild(img); } catch (e) {}
+    return box;
+  }
+
+  function action(symbol, label, run) {
+    var b = el("button", "", symbol);
+    b.type = "button";
+    b.title = label;
+    b.setAttribute("aria-label", label);
+    b.onclick = run;
+    return b;
+  }
+
+  function renderLinks() {
+    var list = $("links");
+    list.textContent = "";
+    state.links.forEach(function (link, index) {
+      var card = el("li", "card");
+      var a = el("a", "tile");
+      a.href = link.url;
+      a.title = link.title + "\n" + link.url;
+      a.appendChild(icon(link));
+      a.appendChild(el("span", "name", link.title));
+      var actions = el("div", "actions");
+      actions.appendChild(action("✎", "Изменить: " + link.title, function () { openForm(link); }));
+      actions.appendChild(action("×", "Удалить: " + link.title, function () { removeLink(link, index); }));
+      card.appendChild(a);
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+    if (state.links.length < 60) {
+      var card = el("li", "card add");
+      var b = el("button", "tile");
+      b.type = "button";
+      b.id = "add";
+      b.appendChild(el("span", "icon", "+"));
+      b.appendChild(el("span", "name", "Добавить"));
+      b.onclick = function () { openForm(null); };
+      card.appendChild(b);
+      list.appendChild(card);
+    }
+  }
+
+  function showToast(text, canUndo) {
+    clearTimeout(toastTimer);
+    $("toast-text").textContent = text;
+    $("undo").hidden = !canUndo;
+    $("toast").hidden = false;
+    toastTimer = setTimeout(function () { $("toast").hidden = true; removed = null; }, 7000);
+  }
+
+  function fail(error) { showToast(error.message, false); }
+
+  function removeLink(link, index) {
+    command({ name: "link_remove", id: link.id }).then(function () {
+      removed = { title: link.title, url: link.url, at: index };
+      showToast("Ссылка «" + link.title + "» удалена", true);
+    }).catch(function (e) { fail(e); refresh(); });
+  }
+
+  $("undo").onclick = function () {
+    if (!removed) { return; }
+    var link = removed;
+    removed = null;
+    $("toast").hidden = true;
+    command({ name: "link_add", title: link.title, url: link.url, at: link.at }).catch(fail);
+  };
+
+  /* ---------- форма ---------- */
+  function openForm(link) {
+    editing = link ? link.id : null;
+    $("form-title").textContent = link ? "Изменить ссылку" : "Новая ссылка";
+    $("f-url").value = link ? link.url : "";
+    $("f-title").value = link ? link.title : "";
+    $("f-error").textContent = "";
+    closeMenu();
+    overlay.hidden = false;
+    $("f-url").focus();
+  }
+
+  function closeForm() {
+    overlay.hidden = true;
+    q.focus();
+  }
+
+  function submitForm(event) {
+    event.preventDefault();
+    if (saving) { return; }
+    saving = true;
+    var params = { name: editing === null ? "link_add" : "link_edit", title: $("f-title").value, url: $("f-url").value };
+    if (editing !== null) { params.id = editing; }
+    command(params).then(closeForm, function (e) {
+      $("f-error").textContent = e.message;
+    }).then(function () { saving = false; });
+  }
+
+  $("form").addEventListener("submit", submitForm);
+  $("cancel").onclick = closeForm;
+  overlay.addEventListener("mousedown", function (e) { if (e.target === overlay) { closeForm(); } });
+
+  /* ---------- поиск ---------- */
+  function closeMenu() {
+    menu.hidden = true;
+    engineButton.setAttribute("aria-expanded", "false");
+  }
+
+  function openMenu() {
+    menu.textContent = "";
+    state.engines.forEach(function (name) {
+      var item = el("li");
+      var b = el("button");
+      b.type = "button";
+      b.setAttribute("role", "menuitemradio");
+      b.setAttribute("aria-checked", String(name === state.engine));
+      b.appendChild(el("span", "", name));
+      b.appendChild(el("span", "check", name === state.engine ? "✓" : ""));
+      b.onclick = function () {
+        closeMenu();
+        q.focus();
+        command({ name: "engine", value: name }).catch(fail);
+      };
+      item.appendChild(b);
+      menu.appendChild(item);
+    });
+    menu.hidden = false;
+    engineButton.setAttribute("aria-expanded", "true");
+  }
+
+  engineButton.onclick = function () {
+    if (menu.hidden) { openMenu(); } else { closeMenu(); }
+  };
+  document.addEventListener("mousedown", function (e) {
+    if (!menu.contains(e.target) && !engineButton.contains(e.target)) { closeMenu(); }
+  });
+
+  function search(event) {
+    event.preventDefault();
+    if (!q.value.trim()) { q.focus(); return; }
+    request("GET", "api/resolve", { q: q.value }).then(function (url) {
+      location.assign(url);
+    }).catch(fail);
+  }
+
+  $("search").addEventListener("submit", search);
+  q.addEventListener("focus", function () { $("search").classList.add("focus"); });
+  q.addEventListener("blur", function () { $("search").classList.remove("focus"); });
+
+  // Enter обрабатывается явно, чтобы не зависеть от неявной отправки формы.
+  [["q", search], ["f-url", submitForm], ["f-title", submitForm]].forEach(function (pair) {
+    $(pair[0]).addEventListener("keydown", function (e) { if (e.key === "Enter") { pair[1](e); } });
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") { return; }
+    if (!overlay.hidden) { closeForm(); }
+    else if (!menu.hidden) { closeMenu(); q.focus(); }
+    else { q.value = ""; q.focus(); }
+  });
+
+  /* ---------- запуск ---------- */
+  function focusSearch() {
+    if (overlay.hidden) {
+      q.focus();
+      if (document.activeElement === q) { $("search").classList.add("focus"); }
+    }
+  }
+  focusSearch();
+  window.addEventListener("load", focusSearch);
+  refresh();
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { refresh(); } });
+  // Ссылки и поисковик могли измениться в другой вкладке или в админ-панели.
+  setInterval(function () { if (!document.hidden) { refresh(); } }, 3000);
+})();
+</script>
+</body>
+</html>
