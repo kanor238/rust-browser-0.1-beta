@@ -163,9 +163,13 @@ jobs:
           $queue.Enqueue('rbrowser.exe')
           $missing = [System.Collections.Generic.SortedSet[string]]::new()
 
-          $meta = cargo metadata --locked --format-version 1 | ConvertFrom-Json -AsHashtable
-          $servo = $meta.packages | Where-Object { $_.name -eq 'servo' }
-          $lists = Join-Path (Split-Path $servo.manifest_path) 'gstreamer-plugin-lists'
+          # -AsHashTable: в metadata есть ключи, отличающиеся только регистром (USB и usb).
+          $json = cargo metadata --locked --format-version 1 | Out-String
+          if ($LASTEXITCODE) { throw 'cargo metadata завершился с ошибкой' }
+          $meta = $json | ConvertFrom-Json -AsHashTable
+          $servo = $meta['packages'] | Where-Object { $_['name'] -eq 'servo' } | Select-Object -First 1
+          if (-not $servo) { throw 'Пакет servo не найден в cargo metadata' }
+          $lists = Join-Path (Split-Path $servo['manifest_path']) 'gstreamer-plugin-lists'
           $files = @('common.txt', 'windows.txt' | ForEach-Object { Join-Path $lists $_ } | Where-Object { Test-Path $_ })
           if ($files.Count -ne 2) { "::warning::Списки плагинов Servo не найдены в $lists" }
           foreach ($line in ($files | ForEach-Object { Get-Content $_ })) {

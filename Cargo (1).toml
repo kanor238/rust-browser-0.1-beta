@@ -1,0 +1,20 @@
+[package]
+name = "rbrowser"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rbrowser-core = { path = "core" }
+# default-фичи остаются. Без media-gstreamer вместо медиадвижка стоит заглушка.
+servo = { version = "=0.8.0", features = ["media-gstreamer", "webgl", "subtlecrypto", "brotli-compression-stream"] }
+winit = "0.30.5"
+url = "2"
+euclid = "0.22"
+rustls = { version = "0.23", features = ["aws-lc-rs"] }
+sysinfo = "=0.35.0"
+
+[profile.release]
+strip = true
+
+[workspace]
+members = ["core"]

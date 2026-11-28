@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="ru" data-theme="__THEME__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RBrowser: админ-панель</title>
+<style>
+/*THEME*/
+:root{--mono:Consolas,"Cascadia Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
+body{padding:0 0 40px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:17px;font-weight:600}
+header .sp{flex:1}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--err);margin-right:6px}
+.dot.on{background:var(--ok)}
+.muted{color:var(--muted)}
+nav{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line);background:var(--panel)}
+nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:9px 14px;font:inherit;cursor:pointer}
+nav button.on{color:var(--text);border-bottom-color:var(--accent)}
+nav button:hover{color:var(--text)}
+main{padding:18px 20px;max-width:1200px;margin:0 auto}
+section{display:none}
+section.on{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;padding:12px 14px}
+.card .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.card .v{font-size:26px;font-weight:600;margin:2px 0 4px}
+.card .s{color:var(--muted);font-size:12px}
+.card svg{display:block;width:100%;height:34px;margin-top:6px}
+.card polyline{fill:none;stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.bar{height:6px;border-radius:3px;background:var(--panel2);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+h2{font-size:14px;margin:20px 0 8px;font-weight:600}
+h2 small{color:var(--muted);font-weight:400;margin-left:8px}
+.box{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;overflow:hidden}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:500;font-size:12px;background:var(--panel2)}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.t{max-width:420px}
+td.t b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.t span{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr.act td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.empty{padding:16px;color:var(--muted)}
+button.b{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;margin-right:6px}
+button.b:hover{background:var(--hover);border-color:var(--line-strong)}
+button.b.danger{color:var(--err)}
+button.b.armed,button.b.armed:hover{background:var(--err);border-color:var(--err);color:var(--on-err)}
+button.b.primary,button.b.primary:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.note{color:var(--muted);font-size:12.5px;margin:8px 2px}
+.banner{background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn);border-radius:8px;padding:9px 12px;margin-bottom:12px;display:none}
+.banner.on{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row{display:flex;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .tx{flex:1;min-width:0}
+.row .tx b{font-weight:500}
+.row .tx span{display:block;color:var(--muted);font-size:12.5px}
+.sw{flex:none;width:42px;height:24px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);position:relative;cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--muted)}
+.sw.on{background:var(--accent);border-color:var(--accent)}
+.sw.on::after{left:20px;background:var(--on-accent)}
+input[type=text],select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px 10px;font:inherit}
+input[type=text]{flex:1;min-width:200px}
+textarea{width:100%;min-height:340px;font:13px/1.5 var(--mono);resize:vertical;display:block;border-radius:0;border:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.bar2{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+.bar2 label{color:var(--muted);font-size:13px;cursor:pointer;user-select:none}
+.bar2 label.on{color:var(--text)}
+#log{background:var(--console);border:1px solid var(--line);border-radius:10px;height:62vh;min-height:300px;overflow:auto;font:12.5px/1.5 var(--mono);padding:6px 0}
+.ln{display:flex;gap:10px;padding:1px 12px;white-space:pre-wrap;word-break:break-all}
+.ln:hover{background:var(--panel2)}
+.ln .tm{color:var(--muted);flex:none;width:54px}
+.ln .kd{flex:none;width:58px;font-weight:600}
+.ln .tb{color:var(--muted);flex:none;width:26px;text-align:right}
+.k-net .kd{color:var(--muted)}.k-block .kd{color:var(--warn)}.k-nav .kd{color:var(--accent)}
+.k-console .kd{color:var(--text)}.k-warn .kd{color:var(--warn)}.k-error .kd{color:var(--err)}
+.k-info .kd{color:var(--ok)}.k-action .kd{color:var(--special)}
+.k-error .mx{color:var(--err)}.k-warn .mx{color:var(--warn)}.k-block .mx{color:var(--warn)}
+.msg{padding:0 14px 12px;min-height:22px;font-size:13px}
+.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+.eng{position:relative}
+.eng>button{display:flex;align-items:center;gap:8px;margin:0}
+.menu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:220px;max-height:60vh;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);box-shadow:var(--shadow);border-radius:9px;padding:4px}
+.menu.on{display:block}
+.menu button{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;border-radius:6px;color:var(--text);font:inherit;text-align:left;padding:7px 9px;cursor:pointer}
+.menu button:hover,.menu button.sel{background:var(--hover)}
+.ico{font-style:normal;flex:none;display:inline-block;width:20px;height:20px;line-height:20px;border-radius:5px;text-align:center;font-size:12px;font-weight:700;color:var(--ico-text);background:var(--accent)}
+.row .tx span{overflow-wrap:anywhere}
+.actions input[type=text]#eng-name{flex:0 1 200px;min-width:140px}
+.themes{display:flex;flex-wrap:wrap;gap:12px}
+.th{width:160px;padding:8px;background:var(--panel);border:2px solid var(--line);border-radius:12px;color:var(--text);font:inherit;text-align:left;cursor:pointer;box-shadow:var(--shadow)}
+.th:hover{border-color:var(--line-strong)}
+.th.on,.th.on:hover{border-color:var(--accent)}
+.th .pv{display:flex;height:64px;border-radius:7px;overflow:hidden;border:1px solid var(--line);margin-bottom:7px}
+.th .half{flex:1;display:block;background:var(--bg);padding:9px}
+.th .half i{display:block;height:7px;border-radius:4px;margin-bottom:6px;background:var(--text)}
+.th .half i+i{background:var(--muted);width:70%}
+.th .half i+i+i{background:var(--accent);width:45%}
+</style>
+</head>
+<body>
+<header>
+  <h1>RBrowser · админ-панель</h1>
+  <span class="muted" id="up"></span>
+  <span class="sp"></span>
+  <label class="muted">Тема <select id="theme-quick" title="Ctrl+Shift+L: следующая тема"></select></label>
+  <div class="eng" id="eng">
+    <button class="b" type="button" id="eng-btn" aria-haspopup="true" aria-expanded="false" title="Поисковик адресной строки"><i class="ico" id="eng-ico">?</i><span id="eng-cur">поиск</span> ▾</button>
+    <div class="menu" id="eng-menu"></div>
+  </div>
+  <span><i class="dot" id="dot"></i><span id="conn">нет связи</span></span>
+</header>
+<nav id="nav">
+  <button data-s="mon" class="on">Мониторинг</button>
+  <button data-s="th">Оформление</button>
+  <button data-s="se">Поиск</button>
+  <button data-s="tw">Твики</button>
+  <button data-s="lg">Журнал</button>
+  <button data-s="cf">Конфиг</button>
+</nav>
+<main>
+
+<section id="s-mon" class="on">
+  <div class="cards">
+    <div class="card"><div class="k">CPU браузера</div><div class="v" id="cpu">…</div>
+      <div class="s" id="cpus">от всех ядер</div>
+      <svg viewBox="0 0 120 32" preserveAspectRatio="none"><polyline id="cpuh" points=""/></svg></div>
+    <div class="card"><div class="k">Память браузера</div><div class="v" id="mem">…</div>
+      <div class="s" id="mems"></div>
+      <svg viewBox="0 0 120 32" preserveAspectRatio="none"><polyline id="memh" points=""/></svg></div>
+    <div class="card"><div class="k">Вкладки</div><div class="v" id="ntabs">…</div>
+      <div class="s" id="tabs-s"></div>
+      <div class="bar"><i id="blkbar"></i></div></div>
+    <div class="card"><div class="k">Кэш и блокировки</div><div class="v" id="cache">…</div>
+      <div class="s" id="cache-s">записей в HTTP-кэше</div></div>
+  </div>
+
+  <h2>Вкладки <small>активность запросов на текущей странице</small></h2>
+  <div class="box scroll"><table>
+    <thead><tr><th class="n">#</th><th>Страница</th><th class="n">запросов</th><th class="n">заблок.</th><th class="n">ошибок</th><th class="n">запр/с</th><th></th></tr></thead>
+    <tbody id="tabs"></tbody></table></div>
+  <p class="note">Все вкладки работают в одном процессе, поэтому честно измерить RAM и CPU отдельной вкладки нельзя: показаны общие цифры процесса и активность запросов. «Прибить» закрывает вкладку и освобождает её память.</p>
+
+  <h2>Процессы движка <small>дочерние процессы браузера</small></h2>
+  <div class="box scroll"><table>
+    <thead><tr><th class="n">PID</th><th>Имя</th><th class="n">CPU</th><th class="n">Память</th><th></th></tr></thead>
+    <tbody id="procs"></tbody></table></div>
+  <p class="note" id="procs-note"></p>
+
+  <h2>Быстрый сброс</h2>
+  <div class="box"><div class="actions">
+    <button class="b" data-cmd="clear_cache">Сбросить кэш</button>
+    <button class="b" data-cmd="clear_cookies">Удалить куки</button>
+    <button class="b" data-cmd="clear_storage">Очистить localStorage и sessionStorage</button>
+    <button class="b danger" data-cmd="clear_all" data-confirm="1">Всё сразу</button>
+  </div><div class="msg" id="clear-msg"></div></div>
+</section>
+
+<section id="s-th">
+  <h2>Тема <small id="theme-note"></small></h2>
+  <div class="themes" id="themes" role="radiogroup" aria-label="Тема оформления"></div>
+  <p class="note">Тема сохраняется в config.ini. «Системная» повторяет светлую или тёмную тему ОС. Сайтам передаётся только признак «светлая» или «тёмная».</p>
+</section>
+
+<section id="s-se">
+  <h2>Поисковик <small>для запросов из адресной строки</small></h2>
+  <div class="box" id="eng-list"></div>
+
+  <h2>Свой поисковик</h2>
+  <div class="box"><div class="actions">
+    <input type="text" id="eng-name" maxlength="40" placeholder="Название">
+    <input type="text" id="eng-tpl" placeholder="https://example.com/search?q=%s">
+    <button class="b primary" id="eng-add">Добавить</button>
+  </div><div class="msg" id="eng-msg"></div></div>
+  <p class="note">Вместо %s подставляется запрос. Быстрое переключение: меню вверху этой страницы или стрелки ↑↓ во время ввода адреса (Ctrl+L). Буфер обмена в браузере пока не работает, поэтому шаблон нужно напечатать.</p>
+</section>
+
+<section id="s-tw">
+  <div class="banner" id="restart-banner"><span>Изменения аппаратного ускорения вступят в силу после перезапуска.</span>
+    <button class="b primary" id="restart">Перезапустить браузер</button></div>
+  <div class="box" id="toggles"></div>
+
+  <h2>User-Agent</h2>
+  <div class="box"><div class="actions">
+    <select id="ua-preset"></select>
+    <input type="text" id="ua" placeholder="пусто: значение по умолчанию">
+    <button class="b primary" id="ua-set">Применить</button>
+  </div><div class="msg muted">Действует на новые запросы и navigator.userAgent. Обновите вкладку после смены.</div></div>
+
+  <h2>Сброс данных</h2>
+  <div class="box"><div class="actions">
+    <button class="b" data-cmd="clear_cache">Сбросить кэш</button>
+    <button class="b" data-cmd="clear_cookies">Удалить куки</button>
+    <button class="b" data-cmd="clear_storage">Очистить хранилища сайтов</button>
+  </div></div>
+  <p class="note">Настройки сохраняются в файл config.ini в папке профиля. История браузера и куки на диск не пишутся.</p>
+</section>
+
+<section id="s-lg">
+  <div class="bar2" id="kinds"></div>
+  <div class="bar2">
+    <input type="text" id="q" placeholder="фильтр по тексту">
+    <button class="b" id="pause">Пауза</button>
+    <button class="b" id="lclear">Очистить</button>
+    <span class="muted" id="lcount"></span>
+  </div>
+  <div id="log"></div>
+  <p class="note">Журнал хранится только в памяти (до 3000 записей). Сетевые записи показывают запросы подресурсов и переходы; статусы ответов движок не сообщает. Ошибки и предупреждения берутся из консоли страниц.</p>
+</section>
+
+<section id="s-cf">
+  <div class="box">
+    <textarea id="cfg" spellcheck="false"></textarea>
+    <div class="actions"><button class="b primary" id="cf-save">Сохранить и применить</button>
+      <button class="b" id="cf-rev">Отменить правки</button></div>
+    <div class="msg" id="cf-msg"></div>
+  </div>
+  <p class="note">Формат: «ключ = значение», строки с # игнорируются. Буфер обмена в этом браузере пока не работает, текст можно только печатать.</p>
+</section>
+
+</main>
+<script>
+(function(){
+"use strict";
+var B = location.pathname.slice(-1) === "/" ? location.pathname : location.pathname + "/";
+function $(id){ return document.getElementById(id); }
+function h(tag, attrs){
+  var e = document.createElement(tag);
+  if (attrs) for (var k in attrs) {
+    if (k === "text") e.textContent = attrs[k];
+    else if (k === "cls") e.className = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  for (var i = 2; i < arguments.length; i++) {
+    var c = arguments[i];
+    if (c == null) continue;
+    e.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+function clear(e){ while (e.firstChild) e.removeChild(e.firstChild); }
+function fmtBytes(n){
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2) + " ГБ";
+  if (n >= 1048576) return (n / 1048576).toFixed(0) + " МБ";
+  return (n / 1024).toFixed(0) + " КБ";
+}
+function fmtDur(s){
+  var m = Math.floor(s / 60), hh = Math.floor(m / 60);
+  if (hh > 0) return hh + " ч " + (m % 60) + " мин";
+  if (m > 0) return m + " мин " + (s % 60) + " с";
+  return s + " с";
+}
+
+/* ---------- вкладки панели ---------- */
+var navBtns = document.querySelectorAll("#nav button");
+for (var i = 0; i < navBtns.length; i++) navBtns[i].onclick = function(){
+  for (var j = 0; j < navBtns.length; j++) {
+    navBtns[j].className = navBtns[j] === this ? "on" : "";
+    $("s-" + navBtns[j].getAttribute("data-s")).className = navBtns[j] === this ? "on" : "";
+  }
+  if (this.getAttribute("data-s") === "lg") scrollLog(true);
+};
+
+/* ---------- команды ---------- */
+function cmd(name, arg, extra, body){
+  var q = "api/cmd?name=" + encodeURIComponent(name);
+  if (arg !== undefined && arg !== null) q += "&arg=" + encodeURIComponent(arg);
+  if (extra) for (var k in extra) q += "&" + k + "=" + encodeURIComponent(extra[k]);
+  var opt = { method: "POST" };
+  if (body !== undefined) opt.body = body;
+  return fetch(B + q, opt).then(function(r){
+    return r.text().then(function(t){ return { ok: r.ok, text: t }; });
+  });
+}
+
+var armed = {};
+function dangerBtn(key, label, onGo){
+  var on = armed[key] && armed[key] > Date.now();
+  var b = h("button", { cls: "b danger" + (on ? " armed" : ""), text: on ? "Точно?" : label });
+  b.onclick = function(){
+    if (armed[key] && armed[key] > Date.now()) { delete armed[key]; onGo(); }
+    else { armed[key] = Date.now() + 3000; render(); setTimeout(render, 3100); }
+  };
+  return b;
+}
+function plainBtn(label, onGo){
+  var b = h("button", { cls: "b", text: label });
+  b.onclick = onGo;
+  return b;
+}
+
+/* ---------- состояние ---------- */
+var last = null, cpuH = [], memH = [];
+var TOGGLES = [
+  ["block_trackers", "Блокировать трекеры", "Аналитика и счётчики: Google Analytics, Яндекс.Метрика, Hotjar и другие."],
+  ["block_ads", "Блокировать рекламу", "Домены рекламных сетей и баннерных систем."],
+  ["block_scripts", "Блокировать сторонние скрипты", "Запросы к .js не с домена страницы. Грубая эвристика, часть сайтов может сломаться."],
+  ["strip_tracking_params", "Вырезать метки из ссылок", "Убирает utm_*, fbclid, gclid и подобное при переходах."],
+  ["cache", "HTTP-кэш", "Выключите, чтобы страницы всегда грузились заново: меньше памяти, больше трафика."],
+  ["hw_accel", "Аппаратное ускорение", "Работает после перезапуска и зависит от сборки Servo и драйвера видеокарты."],
+  ["log_network", "Журнал сетевых запросов", "Запись запросов в консоль. Отключите, если журнал создаёт лишнюю нагрузку."]
+];
+var UAS = [
+  ["По умолчанию (Servo)", ""],
+  ["Chrome, Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"],
+  ["Firefox, Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"],
+  ["Safari, iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"],
+  ["Chrome, Android", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"]
+];
+
+function spark(id, arr, max){
+  var pts = [], n = arr.length, m = Math.max(max, 1);
+  for (var i = 0; i < n; i++) {
+    var x = n === 1 ? 0 : (i * 120 / 59);
+    var y = 30 - Math.min(arr[i], m) / m * 28;
+    pts.push(x.toFixed(1) + "," + y.toFixed(1));
+  }
+  $(id).setAttribute("points", pts.join(" "));
+}
+
+function render(){
+  var s = last;
+  if (!s) return;
+  $("up").textContent = "работает " + fmtDur(s.uptime);
+  $("cpu").textContent = s.cpu.toFixed(1) + " %";
+  $("cpus").textContent = "от всех ядер, ядер: " + s.cores;
+  $("mem").textContent = fmtBytes(s.mem);
+  $("mems").textContent = s.total_mem > 0 ? (s.mem / s.total_mem * 100).toFixed(1) + " % из " + fmtBytes(s.total_mem) : "";
+  spark("cpuh", cpuH, Math.max(10, Math.max.apply(null, cpuH)));
+  spark("memh", memH, Math.max.apply(null, memH) * 1.1);
+  $("ntabs").textContent = String(s.tabs.length);
+  var req = 0, blk = 0;
+  for (var i = 0; i < s.tabs.length; i++) { req += s.tabs[i].requests; blk += s.tabs[i].blocked; }
+  $("tabs-s").textContent = "запросов: " + req + ", заблокировано: " + blk;
+  $("blkbar").style.width = (req > 0 ? Math.round(blk / req * 100) : 0) + "%";
+  $("cache").textContent = String(s.cache_entries);
+  $("cache-s").textContent = "записей в кэше, заблокировано за сеанс: " + s.blocked_total;
+
+  var tb = $("tabs"); clear(tb);
+  if (!s.tabs.length) tb.appendChild(h("tr", null, h("td", { cls: "empty", colspan: "7", text: "Нет вкладок" })));
+  s.tabs.forEach(function(t){
+    var actions = h("td", { cls: "n" });
+    if (!t.active) actions.appendChild(plainBtn("Открыть", function(){ cmd("tab_activate", t.uid); }));
+    if (!t.admin) actions.appendChild(plainBtn("Обновить", function(){ cmd("tab_reload", t.uid); }));
+    if (!t.admin) actions.appendChild(dangerBtn("tab" + t.uid, "Прибить", function(){ cmd("tab_kill", t.uid); }));
+    tb.appendChild(h("tr", { cls: t.active ? "act" : "" },
+      h("td", { cls: "n", text: String(t.index) }),
+      h("td", { cls: "t" }, h("b", { text: t.title || "(без названия)" }), h("span", { text: t.url })),
+      h("td", { cls: "n", text: String(t.requests) }),
+      h("td", { cls: "n", text: String(t.blocked) }),
+      h("td", { cls: "n", text: String(t.errors) }),
+      h("td", { cls: "n", text: t.rps.toFixed(1) }),
+      actions));
+  });
+
+  var pb = $("procs"); clear(pb);
+  s.children.forEach(function(p){
+    pb.appendChild(h("tr", null,
+      h("td", { cls: "n", text: String(p.pid) }), h("td", { text: p.name }),
+      h("td", { cls: "n", text: p.cpu.toFixed(1) + " %" }), h("td", { cls: "n", text: fmtBytes(p.mem) }),
+      h("td", { cls: "n" }, dangerBtn("pid" + p.pid, "Прибить", function(){ cmd("proc_kill", p.pid); }))));
+  });
+  if (!s.children.length) pb.appendChild(h("tr", null, h("td", { cls: "empty", colspan: "5", text: "Дочерних процессов нет" })));
+  $("procs-note").textContent = s.children.length ? "" :
+    "Сейчас движок работает внутри процесса браузера (PID " + s.pid + "): отдельных процессов для прибития нет. Тяжёлую вкладку закрывайте кнопкой выше.";
+
+  var tg = $("toggles");
+  if (!tg.firstChild) {
+    TOGGLES.forEach(function(t){
+      var sw = h("button", { cls: "sw", "data-k": t[0], role: "switch", type: "button" });
+      sw.onclick = function(){
+        var v = !last.config[t[0]];
+        last.config[t[0]] = v; render();
+        cmd("set", null, { key: t[0], value: String(v) });
+      };
+      tg.appendChild(h("div", { cls: "row" }, h("div", { cls: "tx" }, h("b", { text: t[1] }), h("span", { text: t[2] })), sw));
+    });
+  }
+  var sws = tg.querySelectorAll(".sw");
+  for (var k = 0; k < sws.length; k++) {
+    var on = !!s.config[sws[k].getAttribute("data-k")];
+    sws[k].className = "sw" + (on ? " on" : "");
+    sws[k].setAttribute("aria-checked", on ? "true" : "false");
+  }
+  renderTheme(s);
+  renderEngines(s.config);
+  $("restart-banner").className = "banner" + (s.restart_needed ? " on" : "");
+  if (document.activeElement !== $("ua")) $("ua").value = s.config.user_agent;
+  syncPreset();
+  if (!cfgDirty && document.activeElement !== $("cfg") && $("cfg").value !== s.config_text) $("cfg").value = s.config_text;
+}
+
+function syncPreset(){
+  var sel = $("ua-preset"), cur = $("ua").value, idx = UAS.length;
+  for (var i = 0; i < UAS.length; i++) if (UAS[i][1] === cur) idx = i;
+  sel.value = String(idx);
+}
+
+var online = false;
+function setOnline(v){
+  if (v === online) return;
+  online = v;
+  $("dot").className = "dot" + (v ? " on" : "");
+  $("conn").textContent = v ? "на связи" : "нет связи";
+}
+
+function poll(){
+  fetch(B + "api/state").then(function(r){ return r.json(); }).then(function(s){
+    setOnline(true);
+    if (s.ready) {
+      last = s;
+      cpuH.push(s.cpu); memH.push(s.mem);
+      if (cpuH.length > 60) { cpuH.shift(); memH.shift(); }
+      render();
+    }
+  }).catch(function(){ setOnline(false); }).then(function(){ setTimeout(poll, 1000); });
+}
+
+/* ---------- User-Agent ---------- */
+(function(){
+  var sel = $("ua-preset");
+  UAS.forEach(function(u, i){ sel.appendChild(h("option", { value: String(i), text: u[0] })); });
+  sel.appendChild(h("option", { value: String(UAS.length), text: "Свой" }));
+  sel.onchange = function(){
+    var i = parseInt(sel.value, 10);
+    if (i < UAS.length) { $("ua").value = UAS[i][1]; cmd("set", null, { key: "user_agent", value: UAS[i][1] }); }
+  };
+  $("ua-set").onclick = function(){ cmd("set", null, { key: "user_agent", value: $("ua").value }); };
+  $("restart").onclick = function(){ cmd("restart"); };
+})();
+
+/* ---------- темы ---------- */
+/* Выбор, который браузер ещё не подтвердил: старый снимок не должен мигать. */
+var wanted = null;
+function selectTheme(id){
+  wanted = { id: id, until: Date.now() + 3000 };
+  if (id !== "system") document.documentElement.setAttribute("data-theme", id);
+  markTheme(id);
+  cmd("set", null, { key: "theme", value: id });
+}
+function markTheme(id){
+  $("theme-quick").value = id;
+  var all = $("themes").children;
+  for (var i = 0; i < all.length; i++) {
+    var on = all[i].getAttribute("data-id") === id;
+    all[i].className = "th" + (on ? " on" : "");
+    all[i].setAttribute("aria-checked", on ? "true" : "false");
+  }
+}
+function preview(id){
+  return h("span", { cls: "half", "data-theme": id }, h("i"), h("i"), h("i"));
+}
+function renderTheme(s){
+  if (!$("themes").firstChild) {
+    s.themes.forEach(function(t){
+      var pv = h("span", { cls: "pv" });
+      (t.id === "system" ? ["light", "dark"] : [t.id]).forEach(function(id){ pv.appendChild(preview(id)); });
+      var b = h("button", { type: "button", cls: "th", role: "radio", "data-id": t.id }, pv, t.name);
+      b.onclick = function(){ selectTheme(t.id); };
+      $("themes").appendChild(b);
+      $("theme-quick").appendChild(h("option", { value: t.id, text: t.name }));
+    });
+    $("theme-quick").onchange = function(){ selectTheme(this.value); };
+  }
+  if (wanted && (s.config.theme === wanted.id || Date.now() > wanted.until)) wanted = null;
+  if (wanted) return;
+  document.documentElement.setAttribute("data-theme", s.theme_shown);
+  if (document.activeElement !== $("theme-quick")) markTheme(s.config.theme);
+  var shown = s.themes.filter(function(t){ return t.id === s.theme_shown; })[0];
+  $("theme-note").textContent = s.config.theme === "system" && shown ? "сейчас по системе: " + shown.name.toLowerCase() : "";
+}
+
+/* ---------- поисковики ---------- */
+var engSig = "";
+/* Значок рисуется из первой буквы: картинки с чужих сайтов не загружаются. */
+function icon(name){
+  var n = 0;
+  for (var i = 0; i < name.length; i++) n = (n * 31 + name.charCodeAt(i)) % 360;
+  var e = h("i", { cls: "ico", text: Array.from(name)[0].toUpperCase() });
+  /* Светлоту значка задаёт тема, от названия зависит только оттенок. */
+  e.style.background = "hsl(" + n + ",65%,var(--ico-light))";
+  return e;
+}
+function engMsg(ok, text){
+  var m = $("eng-msg");
+  m.className = "msg " + (ok ? "ok" : "err");
+  m.textContent = text;
+}
+function selectEngine(name){
+  openMenu(false);
+  cmd("search_select", name).then(function(r){
+    if (!r.ok) { engMsg(false, r.text); return; }
+    last.config.search_engine = name; render();
+  });
+}
+function openMenu(v){
+  $("eng-menu").className = "menu" + (v ? " on" : "");
+  $("eng-btn").setAttribute("aria-expanded", v ? "true" : "false");
+}
+/* Списки перестраиваются только при изменениях, иначе опрос раз в секунду мешает кликам. */
+function renderEngines(c){
+  var sig = JSON.stringify([c.search_engine, c.engines, armedEngine()]);
+  if (sig === engSig) return;
+  engSig = sig;
+  $("eng-cur").textContent = c.search_engine;
+  var ico = icon(c.search_engine);
+  ico.id = "eng-ico";
+  $("eng-ico").replaceWith(ico);
+  var menu = $("eng-menu"), list = $("eng-list");
+  clear(menu); clear(list);
+  c.engines.forEach(function(e){
+    var on = e.name === c.search_engine;
+    var item = h("button", { type: "button", cls: on ? "sel" : "" }, icon(e.name), e.name);
+    item.onclick = function(){ selectEngine(e.name); };
+    menu.appendChild(item);
+
+    var sw = h("button", { cls: "sw" + (on ? " on" : ""), type: "button", role: "radio",
+      "aria-checked": on ? "true" : "false", "aria-label": e.name });
+    sw.onclick = function(){ selectEngine(e.name); };
+    var del = e.custom ? dangerBtn("eng:" + e.name, "Удалить", function(){
+      cmd("search_remove", e.name);
+    }) : null;
+    list.appendChild(h("div", { cls: "row" }, icon(e.name),
+      h("div", { cls: "tx" }, h("b", { text: e.name }), h("span", { text: e.template })), del, sw));
+  });
+}
+/* Нужно, чтобы кнопка «Точно?» появлялась и пропадала. */
+function armedEngine(){
+  return Object.keys(armed).filter(function(k){ return k.indexOf("eng:") === 0 && armed[k] > Date.now(); });
+}
+$("eng-btn").onclick = function(){ openMenu($("eng-menu").className.indexOf("on") < 0); };
+document.addEventListener("click", function(e){ if (!$("eng").contains(e.target)) openMenu(false); });
+document.addEventListener("keydown", function(e){ if (e.key === "Escape") openMenu(false); });
+function addEngine(){
+  var name = $("eng-name").value.trim(), tpl = $("eng-tpl").value.trim();
+  var taken = last && last.config.engines.some(function(e){ return e.name.toLowerCase() === name.toLowerCase(); });
+  if (taken) { engMsg(false, "поисковик «" + name + "» уже есть"); return; }
+  cmd("search_add", null, { title: name, template: tpl }).then(function(r){
+    if (!r.ok) { engMsg(false, r.text); return; }
+    $("eng-name").value = ""; $("eng-tpl").value = "";
+    engMsg(true, "Добавлен. Включите его в списке выше.");
+  });
+}
+$("eng-add").onclick = addEngine;
+$("eng-name").onkeydown = $("eng-tpl").onkeydown = function(e){ if (e.key === "Enter") addEngine(); };
+
+/* ---------- быстрые кнопки сброса ---------- */
+var CLEAR_TEXT = { clear_cache: "Кэш сброшен", clear_cookies: "Куки удалены", clear_storage: "Хранилища очищены", clear_all: "Кэш, куки и хранилища очищены" };
+var clearBtns = document.querySelectorAll("[data-cmd]");
+for (var c = 0; c < clearBtns.length; c++) clearBtns[c].onclick = function(){
+  var name = this.getAttribute("data-cmd"), btn = this;
+  if (btn.getAttribute("data-confirm") && !btn.getAttribute("data-armed")) {
+    btn.setAttribute("data-armed", "1"); btn.className = "b danger armed"; btn.textContent = "Точно?";
+    setTimeout(function(){ btn.removeAttribute("data-armed"); btn.className = "b danger"; btn.textContent = "Всё сразу"; }, 3000);
+    return;
+  }
+  btn.removeAttribute("data-armed");
+  if (btn.getAttribute("data-confirm")) { btn.className = "b danger"; btn.textContent = "Всё сразу"; }
+  cmd(name).then(function(r){
+    var m = $("clear-msg");
+    m.className = "msg " + (r.ok ? "ok" : "err");
+    m.textContent = r.ok ? CLEAR_TEXT[name] : r.text;
+    setTimeout(function(){ m.textContent = ""; }, 4000);
+  });
+};
+
+/* ---------- журнал ---------- */
+var KINDS = [["net", "запросы"], ["block", "блокировки"], ["nav", "переходы"], ["console", "консоль"],
+             ["warn", "предупреждения"], ["error", "ошибки"], ["info", "события"], ["action", "действия"]];
+var show = { net: true, block: true, nav: true, console: true, warn: true, error: true, info: true, action: true };
+var entries = [], lastId = 0, paused = false, query = "";
+var MAXROWS = 1500;
+
+(function(){
+  var box = $("kinds");
+  KINDS.forEach(function(k){
+    var l = h("label", { cls: "on" });
+    var cb = h("input", { type: "checkbox" });
+    cb.checked = true;
+    cb.onchange = function(){ show[k[0]] = cb.checked; l.className = cb.checked ? "on" : ""; rebuildLog(); };
+    l.appendChild(cb); l.appendChild(document.createTextNode(" " + k[1]));
+    box.appendChild(l);
+  });
+  $("q").oninput = function(){ query = this.value.toLowerCase(); rebuildLog(); };
+  $("pause").onclick = function(){ paused = !paused; this.textContent = paused ? "Продолжить" : "Пауза"; };
+  $("lclear").onclick = function(){
+    cmd("log_clear"); entries = []; clear($("log")); $("lcount").textContent = "";
+  };
+})();
+
+function fmtT(ms){
+  var s = ms / 1000, m = Math.floor(s / 60);
+  var r = (s - m * 60).toFixed(1);
+  return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
+}
+function pass(e){ return show[e.k] !== false && (!query || e.m.toLowerCase().indexOf(query) >= 0); }
+function row(e){
+  return h("div", { cls: "ln k-" + e.k },
+    h("span", { cls: "tm", text: fmtT(e.t) }), h("span", { cls: "kd", text: e.k }),
+    h("span", { cls: "tb", text: e.tab ? String(e.tab) : "" }), h("span", { cls: "mx", text: e.m }));
+}
+function atBottom(){ var l = $("log"); return l.scrollTop + l.clientHeight >= l.scrollHeight - 24; }
+function scrollLog(force){ var l = $("log"); if (force || stick) l.scrollTop = l.scrollHeight; }
+var stick = true;
+$("log").onscroll = function(){ stick = atBottom(); };
+
+function rebuildLog(){
+  var l = $("log"); clear(l);
+  var f = document.createDocumentFragment(), n = 0;
+  for (var i = Math.max(0, entries.length - MAXROWS); i < entries.length; i++) if (pass(entries[i])) { f.appendChild(row(entries[i])); n++; }
+  l.appendChild(f);
+  $("lcount").textContent = n + " из " + entries.length;
+  scrollLog(true);
+}
+function addEntries(list){
+  var l = $("log"), f = document.createDocumentFragment();
+  for (var i = 0; i < list.length; i++) {
+    entries.push(list[i]);
+    if (pass(list[i])) f.appendChild(row(list[i]));
+  }
+  if (entries.length > MAXROWS) entries.splice(0, entries.length - MAXROWS);
+  l.appendChild(f);
+  while (l.childNodes.length > MAXROWS) l.removeChild(l.firstChild);
+  $("lcount").textContent = l.childNodes.length + " из " + entries.length;
+  scrollLog(false);
+}
+function pollLog(){
+  if (paused) { setTimeout(pollLog, 1000); return; }
+  fetch(B + "api/log?since=" + lastId).then(function(r){ return r.json(); }).then(function(d){
+    if (d.entries.length) { lastId = d.entries[d.entries.length - 1].id; addEntries(d.entries); }
+  }).catch(function(){}).then(function(){ setTimeout(pollLog, 1000); });
+}
+
+/* ---------- конфиг ---------- */
+var cfgDirty = false;
+$("cfg").oninput = function(){ cfgDirty = true; };
+$("cf-rev").onclick = function(){
+  cfgDirty = false; if (last) $("cfg").value = last.config_text;
+  $("cf-msg").textContent = ""; $("cf-msg").className = "msg";
+};
+$("cf-save").onclick = function(){
+  cmd("set_config", null, null, $("cfg").value).then(function(r){
+    var m = $("cf-msg");
+    if (r.ok) { cfgDirty = false; m.className = "msg ok"; m.textContent = "Сохранено и применено"; }
+    else { m.className = "msg err"; m.textContent = r.text; }
+  });
+};
+
+poll();
+pollLog();
+})();
+</script>
+</body>
+</html>
